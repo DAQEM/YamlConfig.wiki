@@ -45,41 +45,17 @@ YAML Config is a powerful Minecraft configuration mod that enables mod developer
 **1.  Define a Config Class:**
 
 *   Create a new Java class within your mod's codebase that represents your mod's configuration.
-*   Use the `IConfig` interface from the YAML Config library. 
 
 ```java
-import com.daqem.yamlconfig.api.config.ConfigType;
-import com.daqem.yamlconfig.api.config.IConfig;
-import com.daqem.yamlconfig.api.config.entry.IConfigEntry;
-import com.daqem.yamlconfig.impl.config.ConfigBuilder;
+public class MyModConfig {
 
-public class MyModConfig implements IConfig {
+    public static IConfig config;
 
-    public IConfigEntry<Boolean> debug;
+    public static IConfigEntry<Boolean> debug;
 
-    public MyModConfig() {
-        ConfigBuilder builder = new ConfigBuilder("mymod", "mymod-config", ConfigExtension.YAML, ConfigType.CLIENT);
-        debug = builder.defineBoolean("debug", false)
-                .withComments("Whether debug mode is enabled for the mod.")
-                .dontSync();
-        // Add more config entries using the builder
+    public static void init() {
+        ConfigBuilder builder = new ConfigBuilder(MyMod.MOD_ID, "mymod-config", ConfigExtension.YAML, ConfigType.CLIENT);
     }
-
-    @Override
-    public String getModId() {
-        return "mymod";
-    }
-
-    @Override
-    public String getName() {
-        return "mymod-config";
-    }
-
-    @Override
-    public ConfigType getType() {
-        return ConfigType.CLIENT;
-    }
-
 }
 ```
 
@@ -128,25 +104,20 @@ public MyModConfig() {
 
 ```java
 // Example:
-boolean debugEnabled = config.debug.get(); // Retrieve the current value of the "debug" setting
+boolean debugEnabled = MyModConfig.debug.get(); // Retrieve the current value of the "debug" setting
 
 if (debugEnabled) {
     // Perform debug-related actions 
 }
 
-config.intEntry.set(25); // Set the value of the "intEntry" to 25
+MyModConfig.intEntry.set(25); // Set the value of the "intEntry" to 25
 ```
 
 #### Config Type
 
 *   **`ConfigType.CLIENT`:**  Client-side configurations are specific to the client who has installed the mod. They are not shared with other players on the server.
-*   **`ConfigType.SERVER`:**  Server-side configurations are shared between all players on the server.  Changes made to a server-side configuration by one player will be reflected for all players.
-*   **`ConfigType.COMMON`:**  Common configurations are shared between both clients and the server. They can be edited on either side, and the changes will be synchronized.
-
-#### Server-Side Configuration
-
-*   Create a separate config class for your server-side configurations.
-*   Mark the config type as `ConfigType.SERVER` for server-specific configurations.
+*   **`ConfigType.SERVER`:**  Server-side configurations are specific to dedicated servers. They will not be used on single player worlds and are not synced to the players on the server.
+*   **`ConfigType.COMMON`:**  Common configurations are shared between both clients and the server. They can be edited on the server by editing the config file directly and restarting the server or by editing the values using the in-game GUI and saving the changes.
 
 #### Using Custom Data Types
 
@@ -163,168 +134,22 @@ config.intEntry.set(25); // Set the value of the "intEntry" to 25
 ```java
 // Example: Basic client-side configuration
 
-public class MyModConfig implements IConfig {
+public class MyModConfig {
 
-    public IConfigEntry<Boolean> debug;
-    public IConfigEntry<Integer> testInt;
+    public static IConfig config;
 
-    public MyModConfig() {
+    public static IConfigEntry<Boolean> debug;
+    public static IConfigEntry<Integer> testInt;
+
+    public static void init() {
         ConfigBuilder builder = new ConfigBuilder("mymod", "mymod-config", ConfigExtension.YAML, ConfigType.CLIENT);
 
-        debug = builder.defineBoolean("debug", false)
+        debug = builder.defineBoolean("debug", false) // default false.
                 .withComments("Whether debug mode is enabled for the mod.");
 
-        testInt = builder.defineInteger("testInt", 10, 0, 100);
+        testInt = builder.defineInteger("testInt", 10, 0, 100); // default 10, min 0 and max 100.
 
         config = builder.build();
     }
-
-    @Override
-    public String getModId() {
-        return "mymod";
-    }
-
-    @Override
-    public String getName() {
-        return "mymod-config";
-    }
-
-    @Override
-    public ConfigType getType() {
-        return ConfigType.CLIENT;
-    }
 }
 ```
-
-```java
-// Example: Custom data type for a Block
-
-public class BlockConfigEntry implements IConfigEntry<Block> {
-
-    private final String key;
-    private Block value;
-    private Block defaultValue;
-
-    public BlockConfigEntry(String key, Block defaultValue) {
-        this.key = key;
-        this.defaultValue = defaultValue;
-    }
-
-    @Override
-    public String getKey() {
-        return key;
-    }
-
-    @Override
-    public Block get() {
-        return value;
-    }
-
-    @Override
-    public void set(Block value) {
-        this.value = value;
-    }
-
-    @Override
-    public Block getDefaultValue() {
-        return defaultValue;
-    }
-
-    public static class Serializer implements IConfigEntrySerializer<BlockConfigEntry, Block> {
-
-        @Override
-        public void encodeNode(BlockConfigEntry configEntry, NodeTuple nodeTuple) {
-            if (nodeTuple.getValueNode() instanceof ScalarNode scalarNode && scalarNode.getTag().equals(Tag.STR)) {
-                String blockId = scalarNode.getValue();
-                configEntry.setValue(Registry.BLOCK.get(ResourceLocation.parse(blockId)));
-            }
-        }
-
-        @Override
-        public NodeTuple decodeNode(BlockConfigEntry configEntry) {
-            ScalarNode keyNode = configEntry.createKeyNode();
-            ResourceLocation blockKey = Registry.BLOCK.getKey(configEntry.get());
-            ScalarNode valueNode = new ScalarNode(Tag.STR, blockKey.toString(), ScalarStyle.SINGLE_QUOTED);
-            return new NodeTuple(keyNode, valueNode);
-        }
-
-        @Override
-        public void valueToNetwork(RegistryFriendlyByteBuf buf, BlockConfigEntry configEntry, Block value) {
-            buf.writeResourceLocation(Registry.BLOCK.getKey(value));
-        }
-
-        @Override
-        public Block valueFromNetwork(RegistryFriendlyByteBuf buf) {
-            return Registry.BLOCK.get(buf.readResourceLocation());
-        }
-
-        @Override
-        public void toNetwork(RegistryFriendlyByteBuf buf, BlockConfigEntry configEntry) {
-            buf.writeUtf(configEntry.getKey());
-            buf.writeResourceLocation(Registry.BLOCK.getKey(configEntry.get()));
-        }
-
-        @Override
-        public BlockConfigEntry fromNetwork(RegistryFriendlyByteBuf buf) {
-            String key = buf.readUtf();
-            ResourceLocation blockKey = buf.readResourceLocation();
-            return new BlockConfigEntry(key, Registry.BLOCK.get(blockKey));
-        }
-    }
-}
-
-// Example: Usage of custom BlockConfigEntry
-
-public class MyModConfig implements IConfig {
-
-    public BlockConfigEntry testBlock;
-
-    public MyModConfig() {
-        ConfigBuilder builder = new ConfigBuilder("mymod", "mymod-config", ConfigExtension.YAML, ConfigType.CLIENT);
-
-        testBlock = builder.defineRegistry("testBlock", Blocks.GRASS_BLOCK, BuiltInRegistries.BLOCK);
-
-        config = builder.build();
-    }
-
-    @Override
-    public String getModId() {
-        return "mymod";
-    }
-
-    @Override
-    public String getName() {
-        return "mymod-config";
-    }
-
-    @Override
-    public ConfigType getType() {
-        return ConfigType.CLIENT;
-    }
-}
-```
-
-### Advanced Topics
-
-####  GUI Customization
-
-*   Explore using custom GUI components for specific data types. 
-*   Create themes or styles for your configuration GUI, providing more visual options to users.
-
-####  Dynamic Configuration
-
-*   Create dynamic configuration settings that change based on gameplay events or the state of the game.
-*   Implement listeners or observers to trigger changes to the GUI or config values.
-
-####  Mod Integration
-
-*   Create APIs that allow other mods to interact with your configuration system, sharing or using config values.
-
-####  Performance Optimization
-
-*   Implement caching strategies for loading and saving configuration data.
-*   Use efficient data structures and algorithms. 
-
-### Conclusion
-
-YAML Config is a powerful tool for mod developers seeking to create flexible and user-friendly configuration systems in Minecraft.  It offers a modern approach to managing configuration settings, leveraging the YAML file format and a robust set of features. By following the development guidelines and exploring advanced techniques, you can build sophisticated and engaging configuration experiences for your mods and players.
