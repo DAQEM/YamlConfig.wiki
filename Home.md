@@ -27,15 +27,12 @@ YAML Config is a powerful Minecraft configuration mod that enables mod developer
 
 #### Usage
 
-1. **Open the Configs Screen:**
-    * **Client-Side:**  Press the "Esc" key to open the main menu, and then click on the "Mods" button. Select YAML Config from the list of mods. 
-    * **Server-Side:**  As a server administrator, you will need to provide access to the Configs Screen to players. This can be done through server permissions or by providing a command to grant access. 
+1. **Open the Configs Screen:**  Press "F12" on your keyboard to open the Configs screen.
 
 2.  **Navigate to the Config:**  The Configs Screen displays a list of available configurations. Select the mod whose configuration you want to modify. 
 
 3.  **Edit Config Entries:**  The Config Screen displays the available settings.  Each entry includes:
-    * **Key:** The name of the setting. 
-    * **Value:** The current value of the setting.
+    * **Title:** The name of the setting. 
     * **Input Field:** A field for editing the value.
     * **Reset Button:**  A button for resetting the value back to its default.
 
